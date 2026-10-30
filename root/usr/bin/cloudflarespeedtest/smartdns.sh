@@ -11,13 +11,12 @@ SMARTDNS_SECTION="${SMARTDNS_SECTION:-smartdns.@smartdns[0]}"
 SMARTDNS_INIT="${SMARTDNS_INIT:-/etc/init.d/smartdns}"
 SMARTDNS_RELOAD_WAIT="${SMARTDNS_RELOAD_WAIT:-1}"
 UCI_BIN="${UCI_BIN:-uci}"
-IP_SET_NAME='cloudflarespeedtest-cloudflare-v4'
 MANAGED_MARKER='# Managed by luci-app-cloudflarespeedtest. Do not edit.'
 
 usage() {
 	cat <<'EOF'
 Usage:
-  smartdns.sh --result-csv FILE [--ip-count NUMBER]
+  smartdns.sh --result-csv FILE [--source-file FILE] [--ip-count NUMBER]
   smartdns.sh --disable
 
 Updates or removes the SmartDNS configuration managed by
@@ -156,7 +155,7 @@ restore_update() {
 }
 
 update_config() {
-	local aliases config_dir source_range temp_file
+	local aliases config_dir temp_file
 
 	[ -f "$RESULT_CSV" ] || {
 		log "SmartDNS update failed: result file not found: $RESULT_CSV"
@@ -194,12 +193,15 @@ update_config() {
 
 	{
 		echo "$MANAGED_MARKER"
-		echo '# Uses the bundled CloudflareSpeedTest IPv4 candidate ranges by default.'
-		while IFS= read -r source_range; do
-			[ -n "$source_range" ] && echo "# Source range: $source_range"
-		done < "$SMARTDNS_SOURCE_FILE"
-		echo "ip-set -name $IP_SET_NAME -type list -file $SMARTDNS_SOURCE_FILE"
-		echo "ip-rules ip-set:$IP_SET_NAME -ip-alias $aliases"
+		echo '# Source ranges are a snapshot of the speed test IP list.'
+		awk -v aliases="$aliases" '
+			{
+				sub(/#.*/, "")
+				gsub(/^[[:space:]]+|[[:space:]]+$/, "")
+				if ($0 != "")
+					printf "ip-rules %s -ip-alias %s\n", $0, aliases
+			}
+		' "$SMARTDNS_SOURCE_FILE"
 	} > "$temp_file" || {
 		rm -f "$temp_file"
 		return 1
@@ -330,6 +332,11 @@ while [ "$#" -gt 0 ]; do
 		--result-csv)
 			[ "$#" -ge 2 ] || { usage >&2; exit 2; }
 			RESULT_CSV="$2"
+			shift 2
+			;;
+		--source-file)
+			[ "$#" -ge 2 ] || { usage >&2; exit 2; }
+			SMARTDNS_SOURCE_FILE="$2"
 			shift 2
 			;;
 		--ip-count)

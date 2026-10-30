@@ -100,7 +100,8 @@ assert_line_count() {
 
 run_helper --result-csv "$TMP_DIR/result.csv" --ip-count 3 >/dev/null
 CONFIG_FILE="$TMP_DIR/etc/smartdns/conf.d/cloudflarespeedtest.conf"
-assert_contains "$CONFIG_FILE" 'ip-rules ip-set:cloudflarespeedtest-cloudflare-v4 -ip-alias 104.17.132.58,104.17.133.147,162.159.237.97'
+assert_contains "$CONFIG_FILE" 'ip-rules 104.17.0.0/16 -ip-alias 104.17.132.58,104.17.133.147,162.159.237.97'
+assert_contains "$CONFIG_FILE" 'ip-rules 162.159.201.0/24 -ip-alias 104.17.132.58,104.17.133.147,162.159.237.97'
 assert_contains "$TMP_DIR/includes" 'cloudflarespeedtest.conf'
 assert_line_count "$TMP_DIR/reloads" 1
 
@@ -111,7 +112,7 @@ if run_helper --result-csv "$TMP_DIR/excluded-result.csv" >/dev/null; then
 	printf '%s\n' 'Expected excluded target to be rejected' >&2
 	exit 1
 fi
-assert_contains "$CONFIG_FILE" 'ip-rules ip-set:cloudflarespeedtest-cloudflare-v4 -ip-alias 104.17.132.58,104.17.133.147,162.159.237.97'
+assert_contains "$CONFIG_FILE" 'ip-rules 104.17.0.0/16 -ip-alias 104.17.132.58,104.17.133.147,162.159.237.97'
 assert_line_count "$TMP_DIR/reloads" 1
 
 run_helper --result-csv "$TMP_DIR/result.csv" --ip-count 3 >/dev/null
@@ -171,7 +172,8 @@ printf '%s\n' \
 	'162.159.201.2,4,4,0,14,36,N/A' \
 	'162.159.201.1,4,4,0,15,35,N/A' > "$TMP_DIR/boundaries.csv"
 run_helper --result-csv "$TMP_DIR/boundaries.csv" --ip-count 10 >/dev/null
-assert_contains "$CONFIG_FILE" 'ip-rules ip-set:cloudflarespeedtest-cloudflare-v4 -ip-alias 104.17.0.0,104.17.255.255,162.159.201.1'
+assert_contains "$CONFIG_FILE" 'ip-rules 104.17.0.0/16 -ip-alias 104.17.0.0,104.17.255.255,162.159.201.1'
+assert_contains "$CONFIG_FILE" 'ip-rules 162.159.201.1/32 -ip-alias 104.17.0.0,104.17.255.255,162.159.201.1'
 cp "$CONFIG_FILE" "$TMP_DIR/known-good.conf"
 printf '%s\n' '104.17.0.0/33' > "$TMP_DIR/source.txt"
 if run_helper --result-csv "$TMP_DIR/boundaries.csv" >/dev/null; then
@@ -180,6 +182,21 @@ if run_helper --result-csv "$TMP_DIR/boundaries.csv" >/dev/null; then
 fi
 cmp -s "$CONFIG_FILE" "$TMP_DIR/known-good.conf" || {
 	printf '%s\n' 'Invalid source range changed the SmartDNS config' >&2
+	exit 1
+}
+
+printf '%s\n' '192.0.2.0/24' '198.51.100.9' > "$TMP_DIR/custom-source.txt"
+printf '%s\n' \
+	'IP 地址,已发送,已接收,丢包率,平均延迟,下载速度 (MB/s),地区码' \
+	'192.0.2.1,4,4,0,10,40,N/A' \
+	'198.51.100.9,4,4,0,11,39,N/A' > "$TMP_DIR/custom-result.csv"
+run_helper --result-csv "$TMP_DIR/custom-result.csv" --source-file "$TMP_DIR/custom-source.txt" >/dev/null
+assert_contains "$CONFIG_FILE" 'ip-rules 192.0.2.0/24 -ip-alias 192.0.2.1,198.51.100.9'
+assert_contains "$CONFIG_FILE" 'ip-rules 198.51.100.9 -ip-alias 192.0.2.1,198.51.100.9'
+cp "$CONFIG_FILE" "$TMP_DIR/known-good.conf"
+printf '%s\n' '203.0.113.0/24' > "$TMP_DIR/custom-source.txt"
+cmp -s "$CONFIG_FILE" "$TMP_DIR/known-good.conf" || {
+	printf '%s\n' 'Changing the source file changed the installed SmartDNS snapshot' >&2
 	exit 1
 }
 
