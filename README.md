@@ -14,7 +14,7 @@ This project is a fork of [mingxiaoyu/luci-app-cloudflarespeedtest](https://gith
 ## Features
 
 *   **Auto Speed Test**: Periodically or manually test Cloudflare IPs to find the best one.
-*   **Proxy and DNS Integration**: Automatically update the best IP to SSR+, Passwall, MosDNS, SmartDNS, astra-dns, and other proxy or DNS tools. SmartDNS uses the bundled IPv4 ranges to match source addresses and filter target addresses; custom speed test lists themselves are not restricted to these ranges.
+*   **Proxy and DNS Integration**: Automatically update the best IP to SSR+, Passwall, MosDNS, SmartDNS, astra-dns, and other proxy or DNS tools. SmartDNS uses the IPv4 list from the speed test to match source addresses and filter target addresses. Custom lists may include special-purpose or restricted addresses; choose them carefully.
 *   **Visual Charts**: View history charts for latency and download speed trends.
 *   **Auto Core Download**: The package does not contain the core binary; it downloads automatically on the first run, reducing the package size.
 *   **Improved UI & Logs**: Redesigned status display and log format for better readability.
